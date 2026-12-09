@@ -7,6 +7,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600&family=Noto+Serif+KR:wght@300;400;500&display=swap" rel="stylesheet">
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
     <style>
         :root {
             --gold: #C9A96E;
@@ -27,7 +28,8 @@
             display:flex; align-items:center; justify-content:center; z-index:9999;
         }
         .login-box {
-            background:var(--white); padding:3rem; width:360px;
+            background:var(--white); padding:3rem; width:360px; max-width:92vw;
+            max-height:92vh; overflow-y:auto;
             text-align:center; box-shadow:0 20px 60px rgba(0,0,0,0.4);
         }
         .login-box h1 { font-family:'Playfair Display',serif; color:var(--gold); font-size:2rem; margin-bottom:0.5rem; }
@@ -45,6 +47,22 @@
         }
         .login-btn:hover { background:var(--dark-gold); }
         .login-error { color:#e74c3c; font-size:0.9rem; margin-top:1rem; display:none; }
+        .login-divider {
+            display:flex; align-items:center; gap:0.7rem;
+            color:#aaa; font-size:0.8rem; margin:1.2rem 0 1rem;
+        }
+        .login-divider::before, .login-divider::after {
+            content:''; flex:1; height:1px; background:var(--soft-gray);
+        }
+        .google-btn {
+            width:100%; padding:0.9rem 1rem; background:var(--white); color:var(--charcoal);
+            border:1px solid var(--soft-gray); font-size:0.95rem; cursor:pointer;
+            font-family:'Noto Serif KR',serif; display:flex; align-items:center;
+            justify-content:center; gap:0.6rem; transition:all 0.2s;
+        }
+        .google-btn:hover { border-color:var(--gold); background:#fffdf7; }
+        .google-btn:disabled { opacity:0.6; cursor:default; }
+        .google-btn svg { width:18px; height:18px; }
 
         /* MAIN */
         #mainScreen { display:none; }
@@ -186,9 +204,18 @@
     <div class="login-box">
         <h1>LaVella</h1>
         <p>관리자 페이지</p>
-        <input type="password" id="pwInput" placeholder="비밀번호 입력" onkeydown="if(event.key==='Enter')doLogin()">
-        <button class="login-btn" onclick="doLogin()">로그인</button>
-        <p class="login-error" id="loginError">비밀번호가 틀렸습니다</p>
+        <input type="email" id="emailInput" placeholder="관리자 이메일" autocomplete="username"
+               style="letter-spacing:0; text-align:left;" onkeydown="if(event.key==='Enter')document.getElementById('pwInput').focus()">
+        <input type="password" id="pwInput" placeholder="비밀번호" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()">
+        <button class="login-btn" id="loginBtn" onclick="doLogin()">로그인</button>
+
+        <div class="login-divider">또는</div>
+
+        <button class="google-btn" id="googleBtn" onclick="doGoogleLogin()">
+            <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
+            <span id="googleBtnLabel">Google 계정으로 로그인</span>
+        </button>
+        <p class="login-error" id="loginError">이메일 또는 비밀번호가 올바르지 않습니다</p>
     </div>
 </div>
 
@@ -196,7 +223,10 @@
 <div id="mainScreen">
     <header>
         <h1>LaVella 관리자</h1>
-        <button class="logout-btn" onclick="doLogout()">로그아웃</button>
+        <div style="display:flex; align-items:center;">
+            <span id="adminEmail" style="color:#8a8a8a; font-size:0.8rem; margin-right:1rem;"></span>
+            <button class="logout-btn" onclick="doLogout()">로그아웃</button>
+        </div>
     </header>
 
     <div class="container">
@@ -318,28 +348,125 @@
     };
     firebase.initializeApp(firebaseConfig);
     var db = firebase.firestore();
+    var auth = firebase.auth();
 
-    var ADMIN_PASSWORD = 'lavella2026';
+    // 관리자로 허용할 Google 계정 (Firestore 규칙의 관리자 이메일과 반드시 같아야 함)
+    var ADMIN_EMAIL = 'djlimya@gmail.com';
+    function isAdminEmail(email) {
+        return (email || '').toLowerCase() === ADMIN_EMAIL;
+    }
 
     // ============================================================
-    // LOGIN
+    // LOGIN (Firebase Authentication — Email/Password)
+    //   비밀번호를 소스에 두지 않습니다. 관리자 계정은 Firebase Console
+    //   > Authentication > Users 에서 만들어 둡니다.
     // ============================================================
-    function doLogin() {
-        var pw = document.getElementById('pwInput').value;
-        if (pw === ADMIN_PASSWORD) {
-            document.getElementById('loginScreen').style.display = 'none';
-            document.getElementById('mainScreen').style.display = 'block';
-            loadAll();
-        } else {
-            document.getElementById('loginError').style.display = 'block';
-            document.getElementById('pwInput').value = '';
+    function showLoginError(msg) {
+        var el = document.getElementById('loginError');
+        el.textContent = msg;
+        el.style.display = 'block';
+    }
+
+    function loginErrorMessage(err) {
+        switch (err && err.code) {
+            case 'auth/invalid-email':         return '이메일 형식이 올바르지 않습니다';
+            case 'auth/user-not-found':        return '등록되지 않은 관리자 이메일입니다';
+            case 'auth/wrong-password':
+            case 'auth/invalid-credential':    return '이메일 또는 비밀번호가 올바르지 않습니다';
+            case 'auth/user-disabled':         return '사용이 중지된 계정입니다';
+            case 'auth/too-many-requests':     return '시도가 너무 많습니다. 잠시 후 다시 시도해주세요';
+            case 'auth/operation-not-allowed': return 'Firebase Console에서 이메일/비밀번호 로그인을 먼저 켜주세요';
+            case 'auth/network-request-failed':return '네트워크 연결을 확인해주세요';
+            default:                           return '로그인에 실패했습니다 (' + (err && err.code || 'unknown') + ')';
         }
     }
-    function doLogout() {
-        document.getElementById('loginScreen').style.display = 'flex';
-        document.getElementById('mainScreen').style.display = 'none';
-        document.getElementById('pwInput').value = '';
+
+    function doLogin() {
+        var email = document.getElementById('emailInput').value.trim();
+        var pw    = document.getElementById('pwInput').value;
+        var btn   = document.getElementById('loginBtn');
+        document.getElementById('loginError').style.display = 'none';
+
+        if (!email || !pw) { showLoginError('이메일과 비밀번호를 입력해주세요'); return; }
+        if (!/@/.test(email)) { showLoginError('이메일 형식이 올바르지 않습니다'); return; }
+
+        btn.disabled = true;
+        btn.textContent = '로그인 중...';
+
+        auth.signInWithEmailAndPassword(email, pw)
+            .catch(function(err) {
+                console.error(err);
+                document.getElementById('pwInput').value = '';
+                showLoginError(loginErrorMessage(err));
+            })
+            .then(function() {
+                btn.disabled = false;
+                btn.textContent = '로그인';
+            });
     }
+
+    function doGoogleLogin() {
+        var btn = document.getElementById('googleBtn');
+        var provider = new firebase.auth.GoogleAuthProvider();
+        provider.setCustomParameters({ prompt: 'select_account' });
+        document.getElementById('loginError').style.display = 'none';
+        btn.disabled = true;
+        document.getElementById('googleBtnLabel').textContent = '로그인 중...';
+
+        auth.signInWithPopup(provider)
+            .catch(function(err) {
+                console.error(err);
+                if (err.code === 'auth/popup-blocked' || err.code === 'auth/operation-not-supported-in-this-environment') {
+                    // 팝업이 막힌 환경(모바일 브라우저 등)에서는 리다이렉트 방식으로
+                    showLoginError('팝업이 차단되어 이동 로그인으로 전환합니다...');
+                    return auth.signInWithRedirect(provider).catch(function(e2) {
+                        showLoginError(loginErrorMessage(e2));
+                    });
+                }
+                if (err.code === 'auth/popup-closed-by-user' || err.code === 'auth/cancelled-popup-request') {
+                    return; // 사용자가 창을 닫음 — 조용히 넘어감
+                }
+                if (err.code === 'auth/unauthorized-domain') {
+                    showLoginError('Firebase Console > Authentication > Settings > 승인된 도메인에 capturebyj.github.io 를 추가해주세요');
+                    return;
+                }
+                showLoginError(loginErrorMessage(err));
+            })
+            .then(function() {
+                btn.disabled = false;
+                document.getElementById('googleBtnLabel').textContent = 'Google 계정으로 로그인';
+            });
+    }
+
+    function doLogout() {
+        auth.signOut().catch(function(err) { console.error(err); });
+    }
+
+    // 로그인 상태가 바뀌면 화면 전환 (새로고침해도 로그인 유지)
+    auth.onAuthStateChanged(function(user) {
+        var login = document.getElementById('loginScreen');
+        var main  = document.getElementById('mainScreen');
+        document.getElementById('pwInput').value = '';
+
+        if (user && !isAdminEmail(user.email)) {
+            // 관리자 계정이 아닌 Google 계정으로 로그인한 경우 즉시 로그아웃
+            auth.signOut().catch(function(err) { console.error(err); });
+            showLoginError('관리자 계정이 아닙니다 (' + (user.email || '') + '). ' + ADMIN_EMAIL + ' 계정으로 로그인해주세요.');
+            return;
+        }
+
+        if (user) {
+            document.getElementById('adminEmail').textContent = user.email || '';
+            login.style.display = 'none';
+            main.style.display = 'block';
+            loadAll();
+        } else {
+            document.getElementById('adminEmail').textContent = '';
+            login.style.display = 'flex';
+            main.style.display = 'none';
+        }
+    });
+
 
     // ============================================================
     // TABS
