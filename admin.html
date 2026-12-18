@@ -267,6 +267,8 @@
                             <th>신랑/신부</th>
                             <th>연락처</th>
                             <th>예식장</th>
+                            <th>패키지 / 옵션</th>
+                            <th>총 견적금액</th>
                             <th>요청사항</th>
                             <th>접수일</th>
                             <th>관리</th>
@@ -566,6 +568,22 @@
     // ============================================================
     // BOOKINGS
     // ============================================================
+    function shortPackageName(pkg) {
+        return (pkg || '-')
+            .replace('Essentiel (에센셜) - 600,000원 (VAT 포함)','에센셜')
+            .replace('Essentiel (에센셜) - 600,000원','에센셜')
+            .replace('Classique (클래식) - 950,000원 (VAT 포함)','클래식')
+            .replace('Classique (클래식) - 850,000원','클래식')
+            .replace('Prestige (프레스티지) - 1,250,000원 (VAT 포함)','프레스티지')
+            .replace('Prestige (프레스티지) - 1,150,000원','프레스티지');
+    }
+
+    function optionListHTML(d) {
+        var list = Array.isArray(d.options) ? d.options : [];
+        if (!list.length) return '';
+        return '<br><span style="color:#888;font-size:0.78rem;">' + list.join('<br>') + '</span>';
+    }
+
     function loadBookings() {
         document.getElementById('bookingsLoading').style.display = 'block';
         document.getElementById('bookingsTable').style.display = 'none';
@@ -585,7 +603,7 @@
         var count = 0;
 
         if (snapshot.empty) {
-            tbody.innerHTML = '<tr class="empty-row"><td colspan="8">예약 신청이 없습니다</td></tr>';
+            tbody.innerHTML = '<tr class="empty-row"><td colspan="10">예약 신청이 없습니다</td></tr>';
         } else {
             snapshot.forEach(function(doc) {
                 count++;
@@ -599,6 +617,10 @@
                     + '<td>' + (d.groomName||'-') + ' ♥ ' + (d.brideName||'-') + '</td>'
                     + '<td>' + (d.phone||'-') + '<br><span style="color:#888;font-size:0.8rem;">' + (d.email||'') + '</span></td>'
                     + '<td>' + (d.venue||'-') + '</td>'
+                    + '<td style="font-size:0.85rem;">' + shortPackageName(d.package) + optionListHTML(d) + '</td>'
+                    + '<td><strong style="color:var(--gold);">' + (d.totalAmount||'-') + '</strong>'
+                        + (d.totalAmount ? '<br><span style="color:#888;font-size:0.8rem;">계약금 ' + (d.deposit||'200,000원') + (d.remaining ? ' / 잔금 ' + d.remaining : '') + (d.vatIncluded ? ' · VAT 포함' : '') + '</span>' : '')
+                        + '</td>'
                     + '<td style="max-width:150px;font-size:0.85rem;">' + (d.message||'-') + '</td>'
                     + '<td style="font-size:0.8rem;">' + (d.createdAt ? new Date(d.createdAt).toLocaleDateString('ko-KR') : '-') + '</td>'
                     + '<td><div class="action-btns"><button class="btn-delete" onclick="deleteOne(\'bookings\',\'' + doc.id + '\')">삭제</button></div></td>';
@@ -640,18 +662,15 @@
             snapshot.forEach(function(doc) {
                 count++;
                 var d = doc.data();
-                var pkgShort = (d.package||'-')
-                    .replace('Essentiel (에센셜) - 600,000원','에센셜')
-                    .replace('Classique (클래식) - 850,000원','클래식')
-                    .replace('Prestige (프레스티지) - 1,150,000원','프레스티지');
+                var pkgShort = shortPackageName(d.package);
                 var row = document.createElement('tr');
                 row.dataset.id = doc.id;
                 row.innerHTML = ''
                     + '<td class="check-col"><input type="checkbox" class="row-check-contracts" data-id="' + doc.id + '" onchange="updateBulkBtn(\'contracts\')"></td>'
                     + '<td><strong>' + (d.date||'-') + '</strong><br><span style="color:#888;font-size:0.8rem;">' + (d.time||'') + '</span></td>'
                     + '<td>' + (d.groomName||'-') + ' ♥ ' + (d.brideName||'-') + '<br><span style="color:#888;font-size:0.8rem;">' + (d.phone||'') + '</span></td>'
-                    + '<td style="font-size:0.85rem;">' + pkgShort + '</td>'
-                    + '<td><strong style="color:var(--gold);">' + (d.totalAmount||'-') + '</strong><br><span style="color:#888;font-size:0.8rem;">계약금 ' + (d.deposit||'-') + '</span></td>'
+                    + '<td style="font-size:0.85rem;">' + pkgShort + optionListHTML(d) + '</td>'
+                    + '<td><strong style="color:var(--gold);">' + (d.totalAmount||'-') + '</strong><br><span style="color:#888;font-size:0.8rem;">계약금 ' + (d.deposit||'-') + (d.remaining ? ' / 잔금 ' + d.remaining : '') + '</span></td>'
                     + '<td style="text-align:center;">' + (d.agreeSNS ? '✅' : '❌') + '</td>'
                     + '<td style="font-size:0.8rem;">' + (d.createdAt ? new Date(d.createdAt).toLocaleDateString('ko-KR') : '-') + '</td>'
                     + '<td><div class="action-btns">'
@@ -703,7 +722,11 @@
 
         h += '<table style="' + tS + '"><tr><th colspan="2" style="' + tH + '">촬영 패키지</th></tr>';
         h += '<tr><td style="' + tL + '">선택 패키지</td><td style="' + tR + '">' + (d.package||'-') + '</td></tr>';
-        h += '<tr style="background:#F5EFE0;"><td style="padding:12px 14px;font-weight:bold;color:#C9A96E;">총 계약금액</td><td style="padding:12px 14px;font-weight:bold;color:#C9A96E;">' + (d.totalAmount||'-') + '</td></tr>';
+        var optList = Array.isArray(d.options) ? d.options : [];
+        h += '<tr><td style="' + tL + '">추가 옵션</td><td style="' + tR + '">' + (optList.length ? optList.join('<br>') : '-') + '</td></tr>';
+        if (d.basePrice) h += '<tr><td style="' + tL + '">기본 패키지 금액</td><td style="' + tR + '">' + d.basePrice + '</td></tr>';
+        if (d.optionsPrice) h += '<tr><td style="' + tL + '">옵션 합계</td><td style="' + tR + '">' + d.optionsPrice + '</td></tr>';
+        h += '<tr style="background:#F5EFE0;"><td style="padding:12px 14px;font-weight:bold;color:#C9A96E;">총 계약금액 (VAT 포함)</td><td style="padding:12px 14px;font-weight:bold;color:#C9A96E;">' + (d.totalAmount||'-') + '</td></tr>';
         h += '<tr><td style="' + tL + '">계약금</td><td style="' + tR + '">' + (d.deposit||'200,000원') + '</td></tr>';
         h += '<tr><td style="' + tL + '">잔금</td><td style="' + tR + '">' + (d.remaining||'-') + '</td></tr>';
         h += '</table>';
