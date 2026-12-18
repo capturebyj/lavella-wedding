@@ -229,7 +229,7 @@
             display: block;
             width: 24px;
             height: 2px;
-            background: var(--dark);
+            background: var(--charcoal);
             border-radius: 2px;
             transition: all 0.3s ease;
         }
@@ -1760,6 +1760,10 @@
             .landing-subtitle { font-size: 1rem; letter-spacing: 2px; }
             .section-title, .comparison-title, .faq-title { font-size: 1.6rem; letter-spacing: 1px; }
             .package-card { padding: 1.6rem; }
+            .price-amount { font-size: 2.3rem; }
+            .price-unit { font-size: 0.95rem; white-space: nowrap; }
+            .options-sub-grid { grid-template-columns: 1fr !important; }
+            .option-header { flex-wrap: wrap; gap: 0.25rem 0.75rem; }
             .option-card { padding: 1.25rem; }
             .option-note { padding: 1.25rem; }
             .faq-section, .contract-container, .modal-content { padding: 1.25rem; }
@@ -2051,7 +2055,7 @@
                     </div>
                 </div>
                 <!-- 서브스냅 + 추가보정 행 -->
-                <div style="display: grid; grid-template-columns: 1fr 2fr; gap: 16px; margin-top: 16px;">
+                <div class="options-sub-grid" style="display: grid; grid-template-columns: 1fr 2fr; gap: 16px; margin-top: 16px;">
                     <div class="option-card" style="background: #f0f4f0; border: 1.5px solid #9ab49a;">
                         <div class="option-header">
                             <h4 style="color: #4a7a4a;">서브스냅 촬영</h4>
